@@ -1,0 +1,19 @@
+{
+  "name": "memo-app",
+  "version": "1.0.0",
+  "description": "七七备忘录 - 学习项目全流程",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "keywords": [],
+  "author": "77",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "express": "^5.2.1",
+    "sql.js": "^1.14.1",
+    "bcryptjs": "^2.4.3"
+  }
+}

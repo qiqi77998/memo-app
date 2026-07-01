@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>七七备忘录</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: -apple-system, "Segoe UI", sans-serif;
+      background: #f0f2f5;
+      min-height: 100vh;
+      padding: 20px;
+    }
+    .container { max-width: 640px; margin: 0 auto; }
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 24px;
+    }
+    h1 { font-size: 22px; color: #1a1a2e; }
+    .user-info { font-size: 13px; color: #999; }
+    .logout {
+      font-size: 13px;
+      color: #1a73e8;
+      cursor: pointer;
+      text-decoration: underline;
+    }
+    .card {
+      background: #fff;
+      border-radius: 12px;
+      padding: 24px;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.06);
+      margin-bottom: 16px;
+    }
+    .add-form { display: flex; flex-direction: column; gap: 10px; }
+    .add-form input, .add-form textarea {
+      padding: 10px 14px;
+      border: 2px solid #ddd;
+      border-radius: 8px;
+      font-size: 14px;
+      outline: none;
+      transition: border-color 0.2s;
+      font-family: inherit;
+    }
+    .add-form textarea { resize: vertical; min-height: 60px; }
+    .add-form input:focus, .add-form textarea:focus { border-color: #1a73e8; }
+    .btn {
+      padding: 10px 20px;
+      border: none;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.2s;
+    }
+    .btn-primary { background: #1a73e8; color: #fff; }
+    .btn-small { padding: 6px 14px; font-size: 12px; }
+    .btn:hover { opacity: 0.85; }
+    .btn-danger { background: #c5221f; color: #fff; }
+    .btn-success { background: #1e8e3e; color: #fff; }
+
+    .note-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      padding: 16px 0;
+      border-bottom: 1px solid #eee;
+    }
+    .note-item:last-child { border-bottom: none; }
+    .note-check { margin-top: 4px; }
+    .note-check input { width: 18px; height: 18px; cursor: pointer; }
+    .note-body { flex: 1; }
+    .note-title {
+      font-size: 15px;
+      font-weight: 600;
+      color: #222;
+      margin-bottom: 4px;
+    }
+    .note-title.done { text-decoration: line-through; color: #999; }
+    .note-content {
+      font-size: 13px;
+      color: #666;
+      line-height: 1.6;
+      margin-bottom: 4px;
+    }
+    .note-date { font-size: 11px; color: #bbb; }
+    .note-actions { display: flex; gap: 6px; flex-shrink: 0; }
+    .empty { text-align: center; padding: 40px 0; color: #999; font-size: 15px; }
+    .error-msg { color: #c5221f; font-size: 13px; margin-top: 6px; display: none; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div>
+        <h1>📝 七七备忘录</h1>
+        <div class="user-info" id="userInfo">加载中...</div>
+      </div>
+      <div class="logout" id="logoutBtn">退出登录</div>
+    </div>
+
+    <!-- 新增笔记 -->
+    <div class="card">
+      <div class="add-form">
+        <input type="text" id="noteTitle" placeholder="笔记标题">
+        <textarea id="noteContent" placeholder="写点什么..." rows="2"></textarea>
+        <button class="btn btn-primary" id="addBtn" style="align-self: flex-end;">➕ 添加</button>
+      </div>
+    </div>
+
+    <!-- 笔记列表 -->
+    <div class="card">
+      <div id="noteList"></div>
+    </div>
+  </div>
+
+  <script>
+    let currentUser = null;
+    let notes = [];
+
+    // 检查登录状态
+    function checkAuth() {
+      const userStr = sessionStorage.getItem('user');
+      if (!userStr) {
+        window.location.href = '/';
+        return;
+      }
+      currentUser = JSON.parse(userStr);
+      document.getElementById('userInfo').textContent = `你好，${currentUser.username}`;
+    }
+
+    // 加载笔记
+    async function loadNotes() {
+      try {
+        const res = await fetch(`/api/notes?user_id=${currentUser.id}`);
+        notes = await res.json();
+        renderNotes();
+      } catch (err) {
+        document.getElementById('noteList').innerHTML = '<div class="empty">❌ 加载失败</div>';
+      }
+    }
+
+    // 渲染笔记
+    function renderNotes() {
+      const container = document.getElementById('noteList');
+
+      if (notes.length === 0) {
+        container.innerHTML = '<div class="empty">还没有笔记，写一条吧 ✏️</div>';
+        return;
+      }
+
+      container.innerHTML = notes.map(note => `
+        <div class="note-item" data-id="${note.id}">
+          <div class="note-check">
+            <input type="checkbox" ${note.done ? 'checked' : ''} onchange="toggleDone(${note.id})">
+          </div>
+          <div class="note-body">
+            <div class="note-title ${note.done ? 'done' : ''}">${escapeHtml(note.title)}</div>
+            <div class="note-content">${escapeHtml(note.content)}</div>
+            <div class="note-date">${note.createdAt}</div>
+          </div>
+          <div class="note-actions">
+            <button class="btn btn-small btn-danger" onclick="deleteNote(${note.id})">删除</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    // 切换完成状态
+    async function toggleDone(id) {
+      const note = notes.find(n => n.id === id);
+      if (!note) return;
+
+      try {
+        await fetch(`/api/notes/${id}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ done: !note.done })
+        });
+        note.done = !note.done;
+        renderNotes();
+      } catch (err) {
+        alert('更新失败');
+      }
+    }
+
+    // 删除笔记
+    async function deleteNote(id) {
+      if (!confirm('确定删除这条笔记？')) return;
+      try {
+        await fetch(`/api/notes/${id}`, { method: 'DELETE' });
+        notes = notes.filter(n => n.id !== id);
+        renderNotes();
+      } catch (err) {
+        alert('删除失败');
+      }
+    }
+
+    // 添加笔记
+    document.getElementById('addBtn').addEventListener('click', async () => {
+      const title = document.getElementById('noteTitle').value.trim();
+      const content = document.getElementById('noteContent').value.trim();
+
+      if (!title) {
+        document.getElementById('noteTitle').style.borderColor = '#c5221f';
+        return;
+      }
+      document.getElementById('noteTitle').style.borderColor = '#ddd';
+
+      try {
+        const res = await fetch('/api/notes', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ user_id: currentUser.id, title, content })
+        });
+        const data = await res.json();
+
+        if (data.success) {
+          document.getElementById('noteTitle').value = '';
+          document.getElementById('noteContent').value = '';
+          loadNotes();
+        }
+      } catch (err) {
+        alert('添加失败');
+      }
+    });
+
+    // 退出登录
+    document.getElementById('logoutBtn').addEventListener('click', () => {
+      sessionStorage.removeItem('user');
+      window.location.href = '/';
+    });
+
+    // 回车添加
+    document.getElementById('noteContent').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        document.getElementById('addBtn').click();
+      }
+    });
+
+    // 工具：转义 HTML
+    function escapeHtml(text) {
+      const div = document.createElement('div');
+      div.textContent = text;
+      return div.innerHTML;
+    }
+
+    // 启动
+    checkAuth();
+    loadNotes();
+  </script>
+</body>
+</html>

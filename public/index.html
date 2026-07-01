@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>七七备忘录 - 登录</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: -apple-system, "Segoe UI", sans-serif;
+      background: #f0f2f5;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+    .container { width: 380px; }
+    .card {
+      background: #fff;
+      border-radius: 12px;
+      padding: 36px 28px;
+      box-shadow: 0 2px 16px rgba(0,0,0,0.08);
+    }
+    h1 { font-size: 22px; text-align: center; margin-bottom: 24px; color: #1a1a2e; }
+    .form-group { margin-bottom: 16px; }
+    label { display: block; font-size: 13px; color: #666; margin-bottom: 4px; }
+    input {
+      width: 100%;
+      padding: 10px 14px;
+      border: 2px solid #ddd;
+      border-radius: 8px;
+      font-size: 14px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    input:focus { border-color: #1a73e8; }
+    .btn {
+      width: 100%;
+      padding: 10px;
+      border: none;
+      border-radius: 8px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      background: #1a73e8;
+      color: #fff;
+      transition: opacity 0.2s;
+    }
+    .btn:hover { opacity: 0.85; }
+    .link {
+      text-align: center;
+      margin-top: 16px;
+      font-size: 13px;
+      color: #999;
+    }
+    .link a { color: #1a73e8; text-decoration: none; cursor: pointer; }
+    .error {
+      background: #fce8e6;
+      color: #c5221f;
+      padding: 10px;
+      border-radius: 6px;
+      font-size: 13px;
+      margin-bottom: 12px;
+      display: none;
+    }
+    .error.show { display: block; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="card">
+      <h1>📝 七七备忘录</h1>
+      <div class="error" id="errorMsg"></div>
+      <div class="form-group">
+        <label>用户名</label>
+        <input type="text" id="username" placeholder="输入用户名" autocomplete="username">
+      </div>
+      <div class="form-group">
+        <label>密码</label>
+        <input type="password" id="password" placeholder="输入密码" autocomplete="current-password">
+      </div>
+      <button class="btn" id="loginBtn">登 录</button>
+      <div class="link">
+        还没有账号？<a id="goRegister">去注册</a>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const usernameInput = document.getElementById('username');
+    const passwordInput = document.getElementById('password');
+    const loginBtn = document.getElementById('loginBtn');
+    const errorMsg = document.getElementById('errorMsg');
+
+    // 回车触发登录
+    passwordInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') loginBtn.click(); });
+
+    loginBtn.addEventListener('click', async () => {
+      const username = usernameInput.value.trim();
+      const password = passwordInput.value.trim();
+
+      if (!username || !password) {
+        errorMsg.textContent = '请填写用户名和密码';
+        errorMsg.classList.add('show');
+        return;
+      }
+
+      errorMsg.classList.remove('show');
+
+      try {
+        const res = await fetch('/api/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username, password })
+        });
+        const data = await res.json();
+
+        if (data.success) {
+          // 保存用户信息到 sessionStorage（浏览器临时存储）
+          sessionStorage.setItem('user', JSON.stringify(data.user));
+          window.location.href = '/app.html';
+        } else {
+          errorMsg.textContent = data.error;
+          errorMsg.classList.add('show');
+        }
+      } catch (err) {
+        errorMsg.textContent = '网络错误，请确保服务器已启动';
+        errorMsg.classList.add('show');
+      }
+    });
+
+    // 跳转到注册页
+    document.getElementById('goRegister').addEventListener('click', () => {
+      window.location.href = '/register.html';
+    });
+
+    // 如果已登录，直接跳转到主页
+    const user = sessionStorage.getItem('user');
+    if (user) {
+      // 顺便检查一下后端是否活着
+      fetch('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).catch(() => {});
+    }
+  </script>
+</body>
+</html>
